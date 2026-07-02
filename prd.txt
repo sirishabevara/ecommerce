@@ -1,0 +1,297 @@
+# Product Requirements Document (PRD)
+## Multi-Vendor E-Commerce Marketplace
+
+| | |
+|---|---|
+| **Document Owner** | Product / Engineering |
+| **Version** | 1.0 |
+| **Date** | June 29, 2026 |
+| **Status** | Draft for review |
+| **Stack** | React (frontend) · Node.js/Express (backend) · MongoDB (database) |
+
+---
+
+## 1. Overview
+
+This document defines the requirements for a **multi-vendor e-commerce marketplace** — a platform where independent sellers (vendors) can register, list products, and manage their own storefronts, while customers browse a unified catalog, purchase from one or many vendors in a single checkout, and the platform owner (admin) governs the marketplace, takes a commission, and manages promotions, payouts, and analytics.
+
+This is a **full-featured MVP**: it includes the core shopping experience plus an admin dashboard, vendor dashboard, analytics/reporting, and a promotions engine from day one.
+
+### 1.1 Problem Statement
+Independent sellers need a low-friction way to reach customers online without building their own storefront infrastructure. Customers want a single place to discover and buy from multiple sellers with one cart and one checkout. The platform needs to mediate trust, payments, and fulfillment between both sides.
+
+### 1.2 Objectives
+- Launch a marketplace where vendors can onboard, list, and sell products independently.
+- Provide customers a unified shopping experience across all vendors (single cart, single checkout, split fulfillment).
+- Give the platform owner full operational control: vendor approval, commission, promotions, payouts, and analytics.
+- Build on a stack (React / Node.js / MongoDB) that is fast to iterate on and can scale horizontally.
+
+---
+
+## 2. User Roles & Personas
+
+| Role | Description | Key Needs |
+|---|---|---|
+| **Customer** | End buyer browsing and purchasing products | Easy discovery, trust in vendors, smooth checkout, order visibility |
+| **Vendor (Seller)** | Independent seller managing their own storefront | Simple onboarding, product/inventory management, order & payout visibility |
+| **Admin (Platform Owner)** | Operates and governs the marketplace | Vendor vetting, dispute resolution, revenue visibility, promotional control |
+
+---
+
+## 3. Scope
+
+### 3.1 In Scope (v1 — MVP)
+- Customer account creation, browsing, search/filter, cart, multi-vendor checkout, order tracking, reviews & ratings, wishlist
+- Vendor registration & approval workflow, vendor dashboard, product CRUD, order management, payout requests
+- Admin dashboard: vendor approval, category management, product moderation, order oversight, coupon/promotion management, sales & vendor analytics, homepage/banner CMS
+- Single payment gateway integration with commission split logic
+- Transactional email notifications
+
+### 3.2 Out of Scope (v1 — deferred to later phases)
+- Native mobile apps (iOS/Android)
+- Multi-currency / multi-language support
+- AI-driven product recommendations
+- Real-time chat support between customer and vendor
+- Automated/scheduled payouts (v1 ships with manual/admin-approved payouts)
+- Subscription-based or dropshipping-specific selling models
+
+---
+
+## 4. Functional Requirements
+
+### 4.1 Authentication & Authorization
+- Email/password registration and login for customers and vendors; separate admin login.
+- JWT-based access tokens + refresh tokens; role-based access control (`customer`, `vendor`, `admin`).
+- Email verification on signup; forgot/reset password flow.
+- (Optional, nice-to-have) Social login via Google.
+
+### 4.2 Customer Features
+- Browse catalog by category, vendor, price, rating, and tags.
+- Full-text search with filters (price range, category, vendor, rating, availability) and sort (price, popularity, newest, rating).
+- Product detail page: images, variants (size/color), price, stock, vendor info, ratings & reviews, related products.
+- Cart: add/update/remove items; cart persists per user; supports items from multiple vendors.
+- Checkout: shipping address, order summary split by vendor, coupon application, payment.
+- Order history & order detail with per-vendor sub-order status and tracking.
+- Wishlist (save items for later).
+- Submit ratings & reviews (only for purchased items) with optional images.
+- Email notifications for order placed, shipped, delivered, cancelled, refunded.
+
+### 4.3 Vendor Features
+- Vendor registration with business details, document upload; goes into `pending` state.
+- Vendor dashboard:
+  - Storefront profile management (logo, banner, description, policies)
+  - Product catalog management (create/edit/delete, bulk image upload, stock & variant management, draft vs. published status)
+  - Order management (view orders, update sub-order status: confirmed → shipped → delivered, add tracking info)
+  - Sales summary (revenue, orders, top products) scoped to that vendor
+  - Coupon creation scoped to their own products (subject to platform rules)
+  - Payout requests and payout history
+- Vendor cannot see other vendors' data or platform-wide financials.
+
+### 4.4 Admin Features
+- Admin dashboard with platform-wide KPIs (GMV, orders, active vendors, active customers, conversion rate).
+- Vendor management: review pending applications, approve/reject/suspend vendors, set per-vendor commission rate.
+- Category & taxonomy management (create/edit/nest categories).
+- Product moderation: flag/unpublish products violating policy.
+- Order oversight: view all orders/sub-orders across vendors, handle disputes, issue refunds.
+- Promotions engine: create platform-wide coupons/discounts, schedule banners/featured products on homepage.
+- Payout management: review and approve vendor payout requests, mark as paid.
+- Analytics & reporting (see §4.6).
+- User management: view/suspend customer or vendor accounts.
+
+### 4.5 Payments & Order Splitting
+- Integration with one payment gateway (e.g., Stripe or Razorpay) for card/UPI/wallet payments.
+- A single customer order is split internally into **sub-orders per vendor** for fulfillment and payout purposes, while the customer experiences one cart and one payment.
+- Commission is calculated per sub-order at the vendor's configured rate; vendor's payable balance accrues accordingly.
+- Refunds are processed per sub-order and reconciled against vendor payout balance.
+
+### 4.6 Analytics & Reporting (Admin)
+- Sales over time (daily/weekly/monthly GMV, order count, average order value).
+- Top-performing vendors and products.
+- Customer acquisition & retention (new vs. returning customers).
+- Coupon/promotion performance (redemption count, revenue influenced).
+- Cart abandonment rate.
+- Exportable reports (CSV).
+
+### 4.7 Promotions
+- Platform-wide and vendor-scoped coupons: percentage or fixed discount, minimum order value, usage limits, expiry date.
+- Featured products / homepage banners managed via a lightweight CMS, schedulable by date range.
+
+### 4.8 Notifications
+- Transactional emails (order confirmation, shipping updates, vendor approval, payout status).
+- In-app notification center for order and account events.
+
+---
+
+## 5. Technical Architecture
+
+### 5.1 Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, React Router, Redux Toolkit (or React Query + Context), Tailwind CSS, React Hook Form + Yup |
+| Backend | Node.js, Express.js, JWT auth, bcrypt, Mongoose |
+| Database | MongoDB (Atlas recommended), Mongoose ODM |
+| File Storage | AWS S3 or Cloudinary (product images, vendor documents) |
+| Payments | Stripe or Razorpay |
+| Email | SendGrid or Nodemailer + SMTP |
+| Caching / Jobs | Redis (rate limiting, session/cache), BullMQ (payout & email background jobs) |
+| Search | MongoDB text/Atlas Search (v1); Elasticsearch/Algolia as a future upgrade |
+| DevOps | Docker, GitHub Actions CI/CD, hosted on Render/AWS/Vercel |
+| Monitoring | Sentry (errors), basic structured logging |
+
+### 5.2 High-Level Architecture
+- **Frontend (React SPA)** consumes a REST API; separate route groups/layouts for Customer storefront, Vendor dashboard, and Admin dashboard, gated by role.
+- **Backend (Node/Express)** structured as a modular monolith for v1 (modules: auth, users, vendors, products, categories, cart, orders, payments, coupons, notifications, admin/analytics), with clear module boundaries to allow extraction into services later if needed.
+- **MongoDB** as the primary data store, with Mongoose schemas and validation; indexes on frequently queried fields (slug, category, vendor, text search fields).
+- **Background jobs** (via BullMQ + Redis) handle email sending, payout batch processing, and any scheduled report generation.
+
+### 5.3 Core Database Collections (Mongoose Schemas, key fields)
+
+**users**
+```
+{ _id, name, email, passwordHash, phone, role: ['customer','vendor','admin'],
+  addresses: [...], wishlist: [productId], isVerified, createdAt }
+```
+
+**vendors**
+```
+{ _id, userId, storeName, slug, description, logoUrl, bannerUrl,
+  status: ['pending','approved','suspended'], commissionRate,
+  payoutDetails: {...}, ratingAvg, createdAt }
+```
+
+**categories**
+```
+{ _id, name, slug, parentCategoryId, imageUrl }
+```
+
+**products**
+```
+{ _id, vendorId, categoryId, name, slug, description, images: [...],
+  price, discountPrice, stock, variants: [...], status: ['draft','active','unpublished'],
+  ratingAvg, reviewCount, createdAt }
+```
+
+**carts**
+```
+{ _id, userId, items: [{ productId, vendorId, variant, quantity, priceAtAdd }], updatedAt }
+```
+
+**orders**
+```
+{ _id, orderNumber, userId, shippingAddress, paymentInfo, couponApplied,
+  subOrders: [{ vendorId, items: [...], status, trackingInfo, commissionAmount }],
+  totalAmount, status, createdAt }
+```
+
+**payments**
+```
+{ _id, orderId, userId, amount, gateway, transactionId, status, createdAt }
+```
+
+**payouts**
+```
+{ _id, vendorId, amount, period, status: ['requested','approved','paid'], createdAt }
+```
+
+**reviews**
+```
+{ _id, productId, vendorId, userId, rating, comment, images: [...], createdAt }
+```
+
+**coupons**
+```
+{ _id, code, scope: ['platform','vendor'], vendorId, type: ['percentage','fixed'],
+  value, minOrderValue, expiryDate, usageLimit, usedCount }
+```
+
+**notifications**
+```
+{ _id, userId, type, message, isRead, createdAt }
+```
+
+### 5.4 Key REST API Groups
+
+| Group | Example Endpoints |
+|---|---|
+| Auth | `POST /api/auth/register`, `/login`, `/refresh-token`, `/forgot-password` |
+| Users | `GET/PUT /api/users/me`, `/api/users/me/addresses` |
+| Vendors | `POST /api/vendors/register`, `GET/PUT /api/vendors/me`, `GET /api/vendors/:slug` |
+| Products | `GET /api/products`, `/api/products/:slug`, `POST/PUT/DELETE /api/vendors/me/products` |
+| Categories | `GET /api/categories`, admin CRUD under `/api/admin/categories` |
+| Cart | `GET/POST/PUT/DELETE /api/cart` |
+| Orders | `POST /api/orders` (checkout), `GET /api/users/me/orders`, `GET /api/vendors/me/orders`, `GET /api/admin/orders` |
+| Payments | `POST /api/payments/initiate`, `POST /api/payments/webhook` |
+| Reviews | `GET/POST /api/products/:id/reviews` |
+| Coupons | `POST/GET /api/coupons`, `POST /api/cart/apply-coupon` |
+| Payouts | `POST /api/vendors/me/payouts`, `GET/PUT /api/admin/payouts` |
+| Admin Analytics | `GET /api/admin/analytics/sales`, `/vendors`, `/customers` |
+
+---
+
+## 6. Key User Flows
+
+1. **Customer signup → browse → add to cart (multi-vendor) → checkout → payment → order confirmation**
+2. **Vendor signup → document submission → admin approval → product listing → order received → fulfillment → payout request**
+3. **Admin reviews pending vendor → approves/rejects → monitors orders/disputes → manages coupons & banners → reviews analytics → approves payouts**
+
+---
+
+## 7. Non-Functional Requirements
+
+| Category | Requirement |
+|---|---|
+| Performance | Page load < 2s on broadband; API p95 response < 300ms |
+| Scalability | Stateless API servers behind a load balancer; MongoDB Atlas with read replicas/sharding as data grows |
+| Security | HTTPS everywhere, JWT + RBAC, bcrypt password hashing, input validation/sanitization, rate limiting on auth & payment endpoints, PCI compliance delegated to payment gateway (no raw card data stored) |
+| Availability | Target 99.9% uptime for core checkout path |
+| Accessibility | WCAG 2.1 AA for customer-facing storefront |
+| Responsiveness | Fully responsive (mobile, tablet, desktop) storefront and dashboards |
+| Auditability | Admin actions (approvals, refunds, payouts) logged with timestamp and actor |
+
+---
+
+## 8. Success Metrics (KPIs)
+
+- Gross Merchandise Value (GMV) per month
+- Number of approved, active vendors
+- Customer conversion rate (visit → purchase)
+- Average order value (AOV)
+- Cart abandonment rate
+- Vendor onboarding time (signup → first sale)
+- Coupon redemption rate and incremental revenue
+
+---
+
+## 9. Roadmap
+
+| Phase | Contents |
+|---|---|
+| **Phase 1 — MVP** (this PRD) | Customer storefront, vendor dashboard, admin dashboard, single payment gateway, coupons/promotions, core analytics |
+| **Phase 2** | Automated/scheduled payouts, advanced analytics (cohorts/funnels), Elasticsearch/Algolia search, real-time notifications, A/B testing on promotions |
+| **Phase 3** | Mobile apps, multi-currency/multi-language, recommendation engine, vendor-to-customer chat |
+
+---
+
+## 10. Assumptions & Risks
+
+**Assumptions**
+- One payment gateway is sufficient for v1 launch geography.
+- Manual/admin-approved payouts are acceptable at initial vendor volume.
+
+**Risks & Mitigations**
+| Risk | Mitigation |
+|---|---|
+| Vendor fraud or low-quality listings | Admin approval gate + product moderation + review system |
+| Payment/commission calculation errors | Centralize commission logic server-side, cover with automated tests |
+| Cart complexity with multi-vendor split | Model sub-orders explicitly in schema from day one (see §5.3) |
+| Scaling search as catalog grows | Start with MongoDB text indexes; design for swap to Atlas Search/Elasticsearch without major rewrites |
+
+---
+
+## 11. Glossary
+
+- **GMV** — Gross Merchandise Value, total value of goods sold through the platform.
+- **Sub-order** — The portion of a customer's order fulfilled by a single vendor.
+- **Commission** — Percentage the platform retains from each vendor sale.
+- **Payout** — Transfer of a vendor's accrued balance (after commission) to the vendor.
